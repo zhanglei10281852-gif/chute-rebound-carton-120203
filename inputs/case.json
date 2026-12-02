@@ -1,109 +1,135 @@
 {
-  "paths": {
-    "left": {
-      "through": "R",
-      "transit": [
-        2,
-        4
-      ]
+  "lanes": {
+    "R": {
+      "bins": [
+        "r1",
+        "r2"
+      ],
+      "signedRoute": true
     },
-    "right": {
-      "through": "R",
-      "transit": [
-        3,
-        5
-      ]
+    "U": {
+      "bins": [
+        "u1"
+      ],
+      "quarantine": true
     },
-    "bypass": {
-      "through": "U",
-      "transit": [
-        1,
-        2
-      ]
+    "V": {
+      "bins": [
+        "v1"
+      ],
+      "independent": true
     }
   },
-  "slots": {
-    "R": 1,
-    "U": 1
-  },
-  "objects": {
+  "blocks": {
     "A": {
-      "label": "l"
+      "candidates": [
+        "r1",
+        "u1"
+      ],
+      "order": "W"
     },
     "B": {
-      "label": "r"
+      "candidates": [
+        "r1",
+        "r2"
+      ],
+      "order": "X"
+    },
+    "C": {
+      "candidates": [
+        "u1"
+      ],
+      "order": "Y"
+    },
+    "D": {
+      "candidates": [
+        "v1"
+      ],
+      "order": "Z"
     }
   },
   "events": [
     [
-      "in",
+      2,
+      "rebound",
       "A",
-      "left",
-      1
+      "gate-1"
     ],
     [
-      "reverse",
+      3,
+      "entry",
       "A",
-      "left",
-      2
+      "gate-1"
     ],
     [
-      "in",
+      4,
+      "planSwitch",
       "A",
-      "left",
-      3
-    ],
-    [
-      "in",
-      "B",
-      "right",
-      3
-    ],
-    [
-      "ask",
-      "B",
       "R",
-      4
+      "U"
     ],
     [
-      "ask",
-      "B",
-      "U",
-      4
+      5,
+      "ack",
+      "prepare-switch-A"
     ],
     [
-      "out",
+      6,
+      "disconnect",
+      "R",
+      "U"
+    ],
+    [
+      7,
+      "requestBox",
+      "X",
+      "r1"
+    ],
+    [
+      8,
+      "requestBox",
+      "Y",
+      "u1"
+    ],
+    [
+      9,
+      "inBin",
+      "D",
+      "v1",
+      "c-D"
+    ],
+    [
+      10,
+      "exitEither",
       "A",
-      "left",
-      5
+      [
+        "R",
+        "U"
+      ]
     ],
     [
-      "sealed",
-      "C1",
-      [
-        "A"
-      ],
-      6
+      14,
+      "reconnect",
+      "R",
+      "U"
     ]
   ],
-  "controls": {
-    "unconfirmedSwitch": [
-      "ack",
-      "left",
-      "bypass",
-      3
+  "control": {
+    "lateIndications": [
+      [
+        16,
+        "entry",
+        "A",
+        "gate-1"
+      ],
+      [
+        17,
+        "sealSynced",
+        "local-ticket"
+      ]
     ],
-    "realSwitch": [
-      "detent",
-      "left",
-      "bypass",
-      7
-    ],
-    "late": [
-      "in",
-      "A",
-      "left",
-      1
-    ]
+    "dedupeReceipt": "c-D",
+    "oldBinProof": "physical-r1",
+    "quarantineProbe": "verify-A"
   }
 }
