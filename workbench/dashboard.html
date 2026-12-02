@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分拣滑道工作台</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --accent:#38bdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  header { padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { padding:2px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); font-size:12px; }
+  .pill.up { color:var(--ok); border-color:var(--ok); } .pill.down { color:var(--bad); border-color:var(--bad); } .pill.unk { color:var(--warn); border-color:var(--warn); }
+  main { padding:16px 20px; display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  section.full { grid-column: 1 / -1; }
+  h2 { font-size:15px; margin:0 0 10px; color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .bin { display:inline-block; min-width:92px; margin:3px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0b1220; }
+  .bin.free { border-color:var(--ok); } .bin.reserved { border-color:var(--warn); } .bin.assigned,.bin.occupied { border-color:var(--accent); }
+  .bin b { display:block; } .bin small { color:var(--muted); }
+  button { background:var(--accent); color:#082f49; border:0; border-radius:6px; padding:6px 12px; font-weight:600; cursor:pointer; margin:2px; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button.danger { background:var(--bad); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input,select { background:#0b1220; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:2px; font-size:13px; }
+  form { display:flex; flex-wrap:wrap; align-items:center; gap:2px; margin-bottom:8px; padding:8px; border:1px dashed var(--line); border-radius:8px; }
+  .muted { color:var(--muted); } .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  #toast { position:fixed; right:16px; bottom:16px; max-width:420px; background:#0b1220; border:1px solid var(--accent); border-radius:8px; padding:10px 14px; white-space:pre-wrap; display:none; z-index:9; }
+  .grid2 { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:8px; }
+  code { color:#fcd34d; }
+</style>
+</head>
+<body>
+<header>
+  <h1>分拣滑道工作台</h1>
+  <span class="pill" id="shift">班次 -</span>
+  <span class="pill" id="updated">未刷新</span>
+  <button onclick="syncAll()">重连对账 /sync</button>
+  <button class="ghost" onclick="load()">刷新</button>
+  <span class="muted" id="counts"></span>
+</header>
+<main>
+  <section>
+    <h2>现场设备链路（两台独立模拟器）</h2>
+    <form onsubmit="return registerDevice(event)">
+      <label>登记设备</label>
+      <input id="d_id" placeholder="id old" value="old" size="5">
+      <input id="d_url" placeholder="http://127.0.0.1:port" size="26">
+      <input id="d_lanes" placeholder="航道 R(逗号)" value="R" size="8">
+      <button>登记</button>
+    </form>
+    <div id="devices" class="grid2"></div>
+  </section>
+  <section>
+    <h2>格口本班可用性（绿=可拨给下一箱）</h2>
+    <div id="bins"></div>
+  </section>
+
+  <section class="full">
+    <h2>操作员动作</h2>
+    <form onsubmit="return act(event,'/api/routes',{piece:f_piece.value,lane:f_lane.value,bin:f_bin.value,role:f_role.value||undefined})">
+      <label>下发路线</label>
+      <input id="f_piece" placeholder="木块 A" value="A" size="6">
+      <select id="f_lane"><option>R</option><option>U</option><option>V</option></select>
+      <input id="f_bin" placeholder="格口 r1" value="r1" size="6">
+      <select id="f_role"><option value="">按航道默认</option><option value="primary">primary</option><option value="fallback">fallback</option></select>
+      <button>下发</button>
+    </form>
+    <form onsubmit="return act(event,'/api/routes/recall',{piece:r_piece.value,lane:r_lane.value,bin:r_bin.value,reason:r_reason.value||'操作员回收'})">
+      <label>回收路线</label>
+      <input id="r_piece" value="A" size="6"><input id="r_lane" value="R" size="4"><input id="r_bin" value="r1" size="5">
+      <input id="r_reason" placeholder="回收理由" size="20"><button class="danger">回收</button>
+    </form>
+    <form onsubmit="return act(event,'/api/boxes/request',{order:b_order.value,bin:b_bin.value})">
+      <label>请求箱</label><input id="b_order" placeholder="订单 X" value="X" size="5"><input id="b_bin" value="r1" size="5"><button>requestBox</button>
+    </form>
+    <form onsubmit="return act(event,'/api/boxes/allocate',{order:a_order.value,bin:a_bin.value})">
+      <label>拨给下一箱</label><input id="a_order" value="Y" size="5"><input id="a_bin" value="u1" size="5"><button>allocate</button>
+    </form>
+    <form onsubmit="return act(event,'/api/inbin',{piece:i_piece.value,bin:i_bin.value,proof:i_proof.value})">
+      <label>记录入料 inBin</label><input id="i_piece" value="A" size="5"><input id="i_bin" value="u1" size="5"><input id="i_proof" placeholder="proof u12" value="u12" size="8"><button>记录</button>
+    </form>
+    <form onsubmit="return act(event,'/api/seals/issue',{piece:s_piece.value})">
+      <label>R 封签命令</label><input id="s_piece" value="A" size="5"><button>issue seal(订单)</button>
+    </form>
+    <form onsubmit="return act(event,'/api/seals/record',{piece:sr_piece.value,bin:sr_bin.value,code:sr_code.value})">
+      <label>登记封签</label><input id="sr_piece" value="A" size="5"><input id="sr_bin" value="r1" size="5"><input id="sr_code" value="s-R19" size="9"><button>record seal</button>
+    </form>
+    <form onsubmit="return act(event,'/api/quarantine-seals',{piece:q_piece.value})">
+      <label>现场待核封箱</label><input id="q_piece" value="A" size="5"><button>封 q-U 签</button>
+    </form>
+    <form onsubmit="return act(event,'/api/claims/issue',{piece:c_piece.value})">
+      <label>接收台认领命令</label><input id="c_piece" value="A" size="5"><button>issue claim</button>
+    </form>
+    <form onsubmit="return act(event,'/api/claims/record',{piece:cr_piece.value,proof:cr_proof.value,from:cr_from.value})">
+      <label>记录认领</label><input id="cr_piece" value="A" size="5"><input id="cr_proof" value="u20" size="7"><input id="cr_from" value="u1" size="5"><button>record claim</button>
+    </form>
+    <form onsubmit="return act(event,'/api/correct',{piece:co_piece.value,lane:co_lane.value,bin:co_bin.value,credential:co_cred.value||undefined,reason:co_reason.value})">
+      <label>纠正归属</label><input id="co_piece" value="A" size="5"><input id="co_lane" value="U" size="4"><input id="co_bin" value="u1" size="5">
+      <input id="co_cred" placeholder="凭据 u20/s-R19" size="10"><input id="co_reason" placeholder="纠正理由（必填）" size="28"><button class="danger">办纠正</button>
+    </form>
+    <form onsubmit="return act(event,'/api/shift/close',{})">
+      <button>封存交班清单</button>
+      <button type="button" class="ghost" onclick="shiftOpen()">开新班 S2</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>木块台账（同一块只交一次）</h2>
+    <table><thead><tr><th>块</th><th>订单</th><th>状态</th><th>结算/归属</th><th>证据</th></tr></thead>
+    <tbody id="pieces"></tbody></table>
+  </section>
+  <section>
+    <h2>箱单与封签簿</h2>
+    <table><thead><tr><th>箱</th><th>航道格</th><th>状态</th><th>封签</th><th>交货</th></tr></thead>
+    <tbody id="cartons"></tbody></table>
+  </section>
+
+  <section class="full">
+    <h2>冲突与纠正（补来记录推翻初步归属时在此裁决）</h2>
+    <table><thead><tr><th>ID</th><th>块</th><th>状态</th><th>说明</th><th>操作</th></tr></thead>
+    <tbody id="conflicts"></tbody></table>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+let board = null;
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function toast(msg, bad){ const t=document.getElementById('toast'); t.style.display='block'; t.style.borderColor=bad?'var(--bad)':'var(--accent)'; t.textContent=msg; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', 6000); }
+async function api(path, body){
+  const res = await fetch(path, body===undefined?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok) throw new Error(data.error?.message || ('HTTP '+res.status));
+  return data;
+}
+async function act(ev, path, body){ ev.preventDefault(); try { const r = await api(path, body); toast('OK '+path+'\n'+JSON.stringify(r.result ?? r, null, 1).slice(0,1200)); await load(); } catch(e){ toast('操作失败: '+e.message, true); } return false; }
+async function syncAll(){ try { const r = await api('/api/sync', {}); toast('对账完成: '+r.result.results.map(x=>x.deviceId+':'+(x.ok?'ok':'down')+' 摄入'+x.ingested).join('；')); await load(); } catch(e){ toast('同步失败: '+e.message, true); } }
+async function shiftOpen(){ try { await api('/api/shift/open',{id:'S'+(Date.now()%100000)}); await load(); } catch(e){ toast(e.message,true); } }
+async function registerDevice(ev){ ev.preventDefault(); try { await api('/api/devices',{id:d_id.value.trim(), url:d_url.value.trim(), lanes:d_lanes.value.split(',').map(s=>s.trim()).filter(Boolean)}); toast('设备已登记 '+d_id.value); await load(); } catch(e){ toast('登记失败: '+e.message,true); } return false; }
+async function releaseBin(bin){ try { await api('/api/bins/release',{bin, reason:'看板操作员清格'}); await load(); } catch(e){ toast(e.message,true); } }
+async function resolveConflict(id){ try { await api('/api/conflicts/resolve',{conflictId:id,resolution:'看板操作员核对维持'}); await load(); } catch(e){ toast(e.message,true); } }
+function render(){
+  if(!board) return;
+  document.getElementById('shift').textContent = '班次 ' + board.shiftId;
+  document.getElementById('updated').textContent = '更新 ' + new Date(board.generatedAt).toLocaleTimeString();
+  document.getElementById('counts').textContent = `事件 ${board.counts.observations} ｜ 路线 ${board.counts.routes} ｜ 箱 ${board.counts.cartons} ｜ 封签 ${board.counts.seals} ｜ 认领 ${board.counts.claims} ｜ 开放冲突 ${board.counts.openConflicts}`;
+  document.getElementById('devices').innerHTML = board.devices.map(d => `<div class="bin ${d.link?.status==='up'?'free':d.link?.status==='down'?'assigned':'reserved'}">
+    <b>${esc(d.id)} · ${esc(d.role||d.source||'-')}</b>
+    <small>${esc(d.source||'-')} / ${esc(d.wire||'-')} / boot ${d.boot??'-'} tail ${d.tail??0}</small><br>
+    <span class="pill ${d.link?.status==='up'?'up':d.link?.status==='down'?'down':'unk'}">${esc(d.link?.status ?? 'unknown')}</span>
+    <small>${esc(d.url)}</small>${d.link?.error?`<div class="bad">${esc(d.link.error)}</div>`:''}</div>`).join('') || '<span class="muted">尚未登记设备（用 CLI init --device 或配置启动）</span>';
+  document.getElementById('bins').innerHTML = board.bins.map(b => `<div class="bin ${b.available?'free':b.state}"><b>${b.lane}:${b.bin}</b>
+    <small>${b.available?'本班空闲，可发下一箱':b.state}</small><br>
+    ${b.assignment?`<small>箱 ${esc(b.assignment.cartonId)}${b.assignment.order?' / 订单'+esc(b.assignment.order):''}</small>`:
+      b.reservation?`<small>预留 ${esc(b.reservation.piece)}→${esc(b.reservation.bin)} ${esc(b.reservation.role)}</small>`:
+      b.latestReceipt?`<small>实收 ${esc(b.latestReceipt.proof)} / ${esc(b.latestReceipt.piece)}</small>`:''}
+    <br>${b.available?'':`<button class="ghost" style="padding:2px 8px;font-size:12px" onclick="releaseBin('${esc(b.bin)}')">清格</button>`}</div>`).join('');
+  document.getElementById('pieces').innerHTML = board.pieces.map(p => {
+    const s = p.settlement ? `<span class="ok">${esc(p.settlement.terminal)} ${esc(p.settlement.credential)} @${esc(p.settlement.path)}:${esc(p.settlement.bin)}</span>` : (p.attribution? esc(p.attribution.lane+':'+p.attribution.bin) : '<span class="muted">未结算</span>');
+    const ev = `信号${p.signals.length} 路线${p.routes.length} 实收${p.receipts.length} 封签${p.seals.length} 认领${p.claims.length}`;
+    return `<tr><td><b>${esc(p.id)}</b></td><td>${esc(p.order??'-')}</td><td>${esc(p.label)}</td><td>${s}${p.corrections?.length?` <span class="warn">纠正×${p.corrections.length}</span>`:''}</td><td class="muted">${ev}${p.openConflicts?.length?` <span class="bad">冲突</span>`:''}</td></tr>`;
+  }).join('');
+  document.getElementById('cartons').innerHTML = board.cartons.map(c => `<tr><td><code>${esc(c.id)}</code></td><td>${esc(c.lane)}:${esc(c.bin??'-')}</td><td>${esc(c.status)}</td>
+    <td>${c.sealCode?`<code>${esc(c.sealCode)}</code> ${c.sealVerification?.valid?'<span class="ok">簿✓</span>':'<span class="warn">?</span>'}`:'-'}</td>
+    <td>${c.deliverable?'<span class="ok">可直接交货</span>':(c.lane==='U'&&['received','quarantine-sealed'].includes(c.status)?'<span class="warn">待核查验</span>':'-')}</td></tr>`).join('');
+  document.getElementById('conflicts').innerHTML = board.conflicts.length ? board.conflicts.map(c => `<tr><td><code>${esc(c.id)}</code></td><td>${esc(c.piece)}</td>
+    <td class="${c.status==='open'?'bad':'ok'}">${esc(c.status)}${c.resolution?' / '+esc(c.resolution):''}</td><td>${esc(c.detail)}</td>
+    <td>${c.status==='open'?`<button onclick="resolveConflict('${esc(c.id)}')">核对关闭</button>`:'-'}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted">没有冲突；同一块的竞争记录会在此裁决并保留全部搬运记录。</td></tr>';
+}
+async function load(){ try { board = await api('/api/status'); render(); } catch(e){ toast('读取看板失败: '+e.message, true); } }
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>

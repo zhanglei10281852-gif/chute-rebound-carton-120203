@@ -3,10 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "chute-workbench": "workbench/cli.mjs"
+  },
   "engines": {
     "node": "22.x"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "start": "node workbench/cli.mjs",
+    "serve": "node workbench/cli.mjs serve",
+    "drill": "node workbench/drill.mjs all",
+    "drill:u": "node workbench/drill.mjs u",
+    "drill:r": "node workbench/drill.mjs r",
+    "drill:correct": "node workbench/drill.mjs correction",
+    "drill:shift": "node workbench/drill.mjs shift"
   }
 }
