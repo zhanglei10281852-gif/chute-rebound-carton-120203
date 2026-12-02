@@ -1,0 +1,109 @@
+{
+  "paths": {
+    "left": {
+      "through": "R",
+      "transit": [
+        2,
+        4
+      ]
+    },
+    "right": {
+      "through": "R",
+      "transit": [
+        3,
+        5
+      ]
+    },
+    "bypass": {
+      "through": "U",
+      "transit": [
+        1,
+        2
+      ]
+    }
+  },
+  "slots": {
+    "R": 1,
+    "U": 1
+  },
+  "objects": {
+    "A": {
+      "label": "l"
+    },
+    "B": {
+      "label": "r"
+    }
+  },
+  "events": [
+    [
+      "in",
+      "A",
+      "left",
+      1
+    ],
+    [
+      "reverse",
+      "A",
+      "left",
+      2
+    ],
+    [
+      "in",
+      "A",
+      "left",
+      3
+    ],
+    [
+      "in",
+      "B",
+      "right",
+      3
+    ],
+    [
+      "ask",
+      "B",
+      "R",
+      4
+    ],
+    [
+      "ask",
+      "B",
+      "U",
+      4
+    ],
+    [
+      "out",
+      "A",
+      "left",
+      5
+    ],
+    [
+      "sealed",
+      "C1",
+      [
+        "A"
+      ],
+      6
+    ]
+  ],
+  "controls": {
+    "unconfirmedSwitch": [
+      "ack",
+      "left",
+      "bypass",
+      3
+    ],
+    "realSwitch": [
+      "detent",
+      "left",
+      "bypass",
+      7
+    ],
+    "late": [
+      "in",
+      "A",
+      "left",
+      1
+    ]
+  }
+}
