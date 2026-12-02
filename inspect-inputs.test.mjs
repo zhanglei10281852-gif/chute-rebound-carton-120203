@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { inspectInputs } from './inspect-inputs.mjs';
 
 const entry = fileURLToPath(new URL('./inspect-inputs.mjs', import.meta.url));
-const expected = ["case.json"];
+const expected = ["case.json", "consumer.json", "station-a.json", "station-b.json"];
 
 test('项目资料齐全，字节数与文件一致', async () => {
   const files = await inspectInputs();

@@ -1,0 +1,56 @@
+{
+  "source": "fallback-gate",
+  "role": "兜底格与接收台",
+  "wire": "lines",
+  "commands": [
+    "arm-fallback",
+    "claim",
+    "receive"
+  ],
+  "reports": {
+    "near": {
+      "minute": 10,
+      "kind": "exitEither",
+      "payload": {
+        "piece": "A",
+        "lanes": [
+          "R",
+          "U"
+        ]
+      }
+    },
+    "shared": {
+      "minute": 6,
+      "kind": "reserveQuarantine",
+      "payload": {
+        "piece": "A",
+        "bin": "u1",
+        "route": "U-A"
+      },
+      "verb": "arm-fallback",
+      "subject": "A"
+    },
+    "u-put": {
+      "minute": 12,
+      "kind": "inBin",
+      "payload": {
+        "piece": "A",
+        "bin": "u1",
+        "proof": "u12"
+      },
+      "verb": "receive",
+      "subject": "A"
+    },
+    "u-claim": {
+      "minute": 20,
+      "kind": "claimed",
+      "payload": {
+        "piece": "A",
+        "from": "u1",
+        "proof": "u20"
+      },
+      "verb": "claim",
+      "subject": "A"
+    }
+  }
+}

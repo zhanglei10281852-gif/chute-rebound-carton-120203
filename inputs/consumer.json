@@ -1,0 +1,16 @@
+{
+  "consumer": "仓库封签簿",
+  "readback": [
+    "sealCode",
+    "lane",
+    "carton",
+    "inventoryKind"
+  ],
+  "prior": {
+    "sealCode": "s-legacy",
+    "lane": "R",
+    "carton": "legacy",
+    "inventoryKind": "shipped"
+  },
+  "contract": "已发货的封签保留原航道和箱。待核件由实际认领回证结转，不能复用已交货记录的号。"
+}

@@ -1,0 +1,54 @@
+{
+  "source": "original-gate",
+  "role": "旧线及有效封签",
+  "wire": "object",
+  "commands": [
+    "arm-original",
+    "seal"
+  ],
+  "reports": {
+    "bounce": {
+      "minute": 2,
+      "kind": "entryBurst",
+      "payload": {
+        "piece": "A",
+        "gate": "gate-1",
+        "observations": [
+          "entry",
+          "entry"
+        ]
+      }
+    },
+    "shared": {
+      "minute": 5,
+      "kind": "routeInstalled",
+      "payload": {
+        "piece": "A",
+        "bin": "r1",
+        "route": "R-A"
+      },
+      "verb": "arm-original",
+      "subject": "A"
+    },
+    "seal-r": {
+      "minute": 19,
+      "kind": "sealed",
+      "payload": {
+        "piece": "A",
+        "bin": "r1",
+        "code": "s-R19"
+      },
+      "verb": "seal",
+      "subject": "W"
+    },
+    "late-direction": {
+      "minute": 23,
+      "kind": "exitDirection",
+      "payload": {
+        "piece": "A",
+        "direction": "reverse",
+        "sensor": "gate-1"
+      }
+    }
+  }
+}

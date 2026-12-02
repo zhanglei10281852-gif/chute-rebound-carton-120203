@@ -17,3 +17,7 @@ npm ci --offline --ignore-scripts --no-audit --no-fund
 node inspect-inputs.mjs
 npm test
 ```
+
+## 现场接口
+
+参见 [现场模拟器接口](field-link.md)。两台设备各用独立的状态文件，各自的上报资料及沿用的下游单据字段位于 `inputs/`。`npm test` 包含模拟器回环测试。
